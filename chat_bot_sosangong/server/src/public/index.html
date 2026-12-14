@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>소상공인 창업 지원자금 검색 챗봇</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; height: 100vh; display: flex; justify-content: center; align-items: center; }
+
+    .chat-container { width: 420px; max-width: 100%; height: 90vh; background: #fff; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,0.12); display: flex; flex-direction: column; overflow: hidden; }
+
+    .chat-header { background: linear-gradient(135deg, #FF6B35, #FF8C42); color: #fff; padding: 20px; text-align: center; }
+    .chat-header h1 { font-size: 18px; margin-bottom: 4px; }
+    .chat-header p { font-size: 13px; opacity: 0.9; }
+
+    .chat-messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+    .msg { max-width: 85%; padding: 12px 16px; border-radius: 16px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: keep-all; }
+    .msg.bot { background: #f1f3f5; align-self: flex-start; border-bottom-left-radius: 4px; }
+    .msg.user { background: #FF6B35; color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .msg.error { background: #ffe0e0; color: #c0392b; }
+    .msg strong { color: #FF6B35; }
+
+    .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .suggestion-btn { background: #fff; border: 1px solid #FF6B35; color: #FF6B35; padding: 6px 14px; border-radius: 20px; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+    .suggestion-btn:hover { background: #FF6B35; color: #fff; }
+
+    .chat-input { display: flex; padding: 12px 16px; gap: 8px; border-top: 1px solid #eee; background: #fafafa; }
+    .chat-input input { flex: 1; padding: 12px 16px; border: 1px solid #ddd; border-radius: 24px; font-size: 14px; outline: none; transition: border 0.2s; }
+    .chat-input input:focus { border-color: #FF6B35; }
+    .chat-input button { background: #FF6B35; color: #fff; border: none; padding: 12px 20px; border-radius: 24px; font-size: 14px; cursor: pointer; font-weight: 600; transition: background 0.2s; }
+    .chat-input button:hover { background: #e55a2b; }
+    .chat-input button:disabled { background: #ccc; cursor: not-allowed; }
+
+    .loading { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #999; animation: bounce 0.6s infinite alternate; }
+    .loading:nth-child(2) { animation-delay: 0.2s; }
+    .loading:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce { to { opacity: 0.3; transform: translateY(-6px); } }
+
+    .typing { display: flex; gap: 4px; padding: 12px 16px; }
+  </style>
+</head>
+<body>
+  <div class="chat-container">
+    <div class="chat-header">
+      <h1>🏢 소상공인 창업 지원자금</h1>
+      <p>창업·자금·교육 지원사업을 검색해드립니다</p>
+    </div>
+
+    <div class="chat-messages" id="messages">
+      <div class="msg bot">
+안녕하세요! 🙋 소상공인 창업 지원자금 검색 챗봇입니다.
+
+이렇게 물어보세요:
+• "창업 자금 알려줘"
+• "서울 창업 지원"
+• "마케팅 지원"
+• "경기도 자금"
+        <div class="suggestions">
+          <button class="suggestion-btn" onclick="sendSuggestion('창업 자금')">창업 자금</button>
+          <button class="suggestion-btn" onclick="sendSuggestion('교육 지원')">교육 지원</button>
+          <button class="suggestion-btn" onclick="sendSuggestion('서울 창업')">서울 창업</button>
+          <button class="suggestion-btn" onclick="sendSuggestion('마케팅 지원')">마케팅 지원</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-input">
+      <input type="text" id="input" placeholder="궁금한 지원사업을 물어보세요..." onkeypress="if(event.key==='Enter') sendMessage()" />
+      <button id="sendBtn" onclick="sendMessage()">전송</button>
+    </div>
+  </div>
+
+  <script>
+    const messagesEl = document.getElementById('messages');
+    const inputEl = document.getElementById('input');
+    const sendBtn = document.getElementById('sendBtn');
+
+    function addMsg(text, type, suggestions) {
+      const div = document.createElement('div');
+      div.className = `msg ${type}`;
+      div.innerHTML = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      if (suggestions && suggestions.length) {
+        const sDiv = document.createElement('div');
+        sDiv.className = 'suggestions';
+        suggestions.forEach(s => {
+          const btn = document.createElement('button');
+          btn.className = 'suggestion-btn';
+          btn.textContent = s;
+          btn.onclick = () => sendSuggestion(s);
+          sDiv.appendChild(btn);
+        });
+        div.appendChild(sDiv);
+      }
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function showTyping() {
+      const div = document.createElement('div');
+      div.className = 'msg bot typing';
+      div.id = 'typing';
+      div.innerHTML = '<span class="loading"></span><span class="loading"></span><span class="loading"></span>';
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function removeTyping() {
+      const el = document.getElementById('typing');
+      if (el) el.remove();
+    }
+
+    function sendSuggestion(text) {
+      inputEl.value = text;
+      sendMessage();
+    }
+
+    async function sendMessage() {
+      const text = inputEl.value.trim();
+      if (!text) return;
+
+      addMsg(text, 'user');
+      inputEl.value = '';
+      sendBtn.disabled = true;
+      showTyping();
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text }),
+        });
+        const data = await res.json();
+        removeTyping();
+        addMsg(data.text || '응답을 받지 못했습니다.', data.error ? 'error' : 'bot', data.suggestions);
+      } catch (err) {
+        removeTyping();
+        addMsg('서버 연결에 실패했습니다.', 'error');
+      }
+
+      sendBtn.disabled = false;
+      inputEl.focus();
+    }
+  </script>
+</body>
+</html>

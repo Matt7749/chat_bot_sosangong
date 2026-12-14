@@ -1,4 +1,24 @@
-node_modules/
-Dist/
+# --- Secrets ---
 .env
-*.log
+.env.*
+*.pem
+*.key
+
+# --- Node ---
+node_modules/
+npm-debug.log*
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# --- Research / Obsidian agent runtime ---
+Research/obsidian_agent/venv/
+Research/obsidian_agent/obsidian_vector_db/
+Research/obsidian_agent/*.log
+Research/obsidian_agent/.env
+
+# --- OS ---
+.DS_Store
